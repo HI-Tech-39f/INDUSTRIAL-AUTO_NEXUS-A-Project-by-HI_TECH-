@@ -1,0 +1,109 @@
+#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+const int tempPin = A0;
+const int currentPin = A1;
+const int supplyPin = A2;
+const int motorIN1 = 5;
+const int motorIN2 = 6;
+const int buzzerPin = 8;
+const int greenLED = 9;
+const int redLED = 10;
+const int blueLED = 11;
+const int yellowLED = 12;
+const float maxTemp = 75.0;
+const float minSupply = 4.5;
+float power = 0.0;
+void setup() {
+Serial.begin(9600);
+pinMode(motorIN1, OUTPUT);
+pinMode(motorIN2, OUTPUT);
+pinMode(buzzerPin, OUTPUT);
+pinMode(greenLED, OUTPUT);
+pinMode(redLED, OUTPUT);
+pinMode(blueLED, OUTPUT);
+pinMode(yellowLED, OUTPUT);
+lcd.init();
+lcd.backlight();
+lcd.setCursor(0, 0);
+lcd.print("System Booting..");
+delay(2000);
+lcd.clear();
+digitalWrite(motorIN1, HIGH);
+digitalWrite(motorIN2, LOW);
+delay(1000);
+}
+void loop() {
+analogRead(tempPin);
+delay(5);
+long tempSum = 0;
+for(int i = 0; i < 15; i++) {
+tempSum += analogRead(tempPin);
+delay(2);
+}
+int tempRaw = tempSum / 15;
+float temperature = (tempRaw * (5.0 / 1024.0)) * 100.0;
+int currentRaw = analogRead(currentPin);
+float current = ((currentRaw * (5.0 / 1024.0)) - 2.5) / 0.185;
+current = abs(current);
+power = 9.0 * current;
+int supplyRaw = analogRead(supplyPin);
+float supplyVoltage = (supplyRaw * (5.0 / 1024.0)) * 2.0;
+Serial.print("Temp: "); Serial.print(temperature, 1); Serial.print(" C | ");
+Serial.print("Curr: "); Serial.print(current, 1); Serial.print(" A | ");
+Serial.print("Supp: "); Serial.print(supplyVoltage, 1); Serial.println(" V");
+if (temperature > maxTemp) {
+digitalWrite(motorIN1, LOW);
+digitalWrite(motorIN2, LOW);
+digitalWrite(redLED, HIGH);
+digitalWrite(blueLED, LOW);
+digitalWrite(yellowLED, LOW);
+digitalWrite(greenLED, LOW);
+digitalWrite(buzzerPin, HIGH);
+lcd.setCursor(0, 0);
+lcd.print("FAULT! S:"); lcd.print(supplyVoltage, 1); lcd.print("V  ");
+lcd.setCursor(0, 1);
+lcd.print("Overheat: "); lcd.print(temperature, 1); lcd.print("C  ");
+}
+else if (supplyVoltage < minSupply) {
+digitalWrite(motorIN1, LOW);
+digitalWrite(motorIN2, LOW);
+digitalWrite(blueLED, HIGH);
+digitalWrite(redLED, LOW);
+digitalWrite(yellowLED, LOW);
+digitalWrite(greenLED, LOW);
+digitalWrite(buzzerPin, HIGH);
+lcd.setCursor(0, 0);
+lcd.print("LOW SOURCE PWR! ");
+lcd.setCursor(0, 1);
+lcd.print("Supply: "); lcd.print(supplyVoltage, 1); lcd.print("V   ");
+}
+else if (current < 0.45) {
+digitalWrite(motorIN1, LOW);
+digitalWrite(motorIN2, LOW);
+digitalWrite(yellowLED, HIGH);
+digitalWrite(redLED, LOW);
+digitalWrite(blueLED, LOW);
+digitalWrite(greenLED, LOW);
+digitalWrite(buzzerPin, HIGH);
+lcd.setCursor(0, 0);
+lcd.print("FAULT! S:"); lcd.print(supplyVoltage, 1); lcd.print("V  ");
+lcd.setCursor(0, 1);
+lcd.print("Jam Drop: "); lcd.print(current, 1); lcd.print("A  ");
+}
+else {
+digitalWrite(motorIN1, HIGH);
+digitalWrite(motorIN2, LOW);
+digitalWrite(greenLED, HIGH);
+digitalWrite(redLED, LOW);
+digitalWrite(blueLED, LOW);
+digitalWrite(yellowLED, LOW);
+digitalWrite(buzzerPin, LOW);
+lcd.setCursor(0, 0);
+lcd.print("NORMAL S:"); lcd.print(supplyVoltage, 1); lcd.print("V    ");
+lcd.setCursor(0, 1);
+lcd.print("T:"); lcd.print(temperature, 1);
+lcd.print("C P:"); lcd.print(power, 1); lcd.print("W  ");
+}
+delay(500);
+}
